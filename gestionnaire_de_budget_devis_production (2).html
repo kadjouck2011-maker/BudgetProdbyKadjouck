@@ -1,0 +1,1818 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gestionnaire de Budget & Devis Production</title>
+    
+    <!-- Meta tags PWA & Compatibilité iOS / iPadOS -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Budget Prod">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='120' fill='%230f172a'/><path d='M160 160h192v192H160z' fill='%234f46e5'/><path d='M200 200h112v112H200z' fill='%23ffffff'/></svg>">
+    <link rel="manifest" href="data:application/json;charset=utf-8,%7B%22name%22%3A%22Gestionnaire%20de%20Budget%20%26%20Devis%22%2C%22short_name%22%3A%22BudgetProd%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230f172a%22%2C%22theme_color%22%3A%22%230f172a%22%7D">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            body { background: white !important; color: black !important; font-size: 11pt; }
+            .card-box { border: 1px solid #ddd !important; box-shadow: none !important; }
+            .bg-slate-900, .bg-slate-800 { background-color: #f8fafc !important; color: #0f172a !important; }
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-slate-900 text-white shadow-md no-print sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <!-- Brand Title -->
+                <div class="flex items-center space-x-3">
+                    <div class="bg-indigo-600 p-2 rounded-lg text-white">
+                        <i class="fa-solid fa-folder-closed text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-lg leading-tight">DEVIS & DOSSIERS DE PRODUCTION</h1>
+                        <p class="text-xs text-slate-400">Gestion Multi-Projets & Budgets</p>
+                    </div>
+                </div>
+
+                <!-- Global Actions -->
+                <div class="flex items-center space-x-2 sm:space-x-3">
+                    <!-- Dossier Selector Dropdown -->
+                    <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 gap-2">
+                        <i class="fa-solid fa-folder-open text-indigo-400 text-xs"></i>
+                        <select id="dossier-select" onchange="switchDossier(this.value)" class="bg-transparent text-xs text-white focus:outline-none max-w-[140px] sm:max-w-[180px] font-medium truncate">
+                            <!-- Populated dynamically -->
+                        </select>
+                        <button onclick="openNewDossierModal()" title="Créer un nouveau dossier" class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-2 py-0.5 rounded transition">
+                            <i class="fa-solid fa-plus"></i>
+                        </button>
+                    </div>
+
+                    <!-- Currency Switcher -->
+                    <select id="currency-select" onchange="updateCurrency(this.value)" class="bg-slate-800 text-xs text-white border border-slate-700 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="XOF">Devise : FCFA (XOF)</option>
+                        <option value="EUR">Devise : Euro (€)</option>
+                        <option value="USD">Devise : Dollar ($)</option>
+                    </select>
+
+                    <button onclick="clearAllData()" title="Remettre à zéro" class="px-3 py-1.5 text-xs bg-red-900/40 hover:bg-red-800 text-red-200 border border-red-700/50 rounded-lg transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        <span class="hidden md:inline">Vider tout</span>
+                    </button>
+
+                    <button onclick="loadSampleData()" title="Charger exemple de test" class="px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-flask"></i>
+                        <span class="hidden md:inline">Exemple</span>
+                    </button>
+
+                    <button onclick="exportJSON()" title="Sauvegarder fichier" class="px-3 py-1.5 text-xs bg-indigo-700 hover:bg-indigo-600 text-white rounded-lg transition flex items-center gap-1.5 shadow">
+                        <i class="fa-solid fa-download"></i>
+                        <span class="hidden md:inline">Sauvegarder</span>
+                    </button>
+
+                    <label class="px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg cursor-pointer transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-upload"></i>
+                        <span class="hidden md:inline">Ouvrir</span>
+                        <input type="file" id="file-import" accept=".json" onchange="importJSON(event)" class="hidden">
+                    </label>
+
+                    <button onclick="window.print()" class="px-3 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition flex items-center gap-1.5 shadow">
+                        <i class="fa-solid fa-print"></i>
+                        <span class="hidden md:inline">Imprimer / PDF</span>
+                    </button>
+
+                    <button onclick="openIPadInstallModal()" title="Installer sur iPad" class="px-3 py-1.5 text-xs bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg transition flex items-center gap-1.5 shadow border border-indigo-400/30">
+                        <i class="fa-solid fa-tablet-screen-button"></i>
+                        <span class="hidden md:inline">Installer iPad</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Navigation Bar Tabs -->
+    <nav class="bg-white border-b border-slate-200 no-print sticky top-16 z-40 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex space-x-1 sm:space-x-4 overflow-x-auto custom-scrollbar py-2 text-sm font-medium">
+                <button onclick="switchTab('dossier-info')" id="tab-dossier-info" class="tab-btn px-3 py-2 rounded-lg text-indigo-600 bg-indigo-50 font-semibold flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-folder"></i> 0. Dossier de Production
+                </button>
+                <button onclick="switchTab('garde')" id="tab-garde" class="tab-btn px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-regular fa-file-lines"></i> 1. Page de Garde
+                </button>
+                <button onclick="switchTab('devis')" id="tab-devis" class="tab-btn px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-calculator"></i> 2. Devis Détaillé <span id="badge-devis-count" class="bg-slate-200 text-slate-700 text-xs px-2 py-0.5 rounded-full">0</span>
+                </button>
+                <button onclick="switchTab('sous-detail')" id="tab-sous-detail" class="tab-btn px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-receipt"></i> 3. Sous-Détail Dépenses <span id="badge-sd-count" class="bg-slate-200 text-slate-700 text-xs px-2 py-0.5 rounded-full">0</span>
+                </button>
+                <button onclick="switchTab('cagnotte')" id="tab-cagnotte" class="tab-btn px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-piggy-bank"></i> 4. Cagnotte & Régie <span id="badge-cagnotte-count" class="bg-slate-200 text-slate-700 text-xs px-2 py-0.5 rounded-full">0</span>
+                </button>
+                <button onclick="switchTab('releve')" id="tab-releve" class="tab-btn px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-building-columns"></i> 5. Relevé Banque <span id="badge-releve-count" class="bg-slate-200 text-slate-700 text-xs px-2 py-0.5 rounded-full">0</span>
+                </button>
+                <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-chart-pie"></i> 6. Tableau de Bord
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full">
+
+        <!-- TAB 0: DOSSIER DE PRODUCTION -->
+        <section id="content-dossier-info" class="tab-content space-y-6">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                <div class="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-200 pb-4 mb-6 gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-900 uppercase tracking-wide flex items-center gap-2">
+                            <i class="fa-solid fa-film text-indigo-600"></i>
+                            <span id="display-dossier-title">Dossier de Production</span>
+                        </h2>
+                        <p class="text-sm text-slate-500">Présentation générale du projet & Fiche artistique</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="duplicateCurrentDossier()" class="px-3 py-1.5 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg border border-slate-300 transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-copy"></i> Dupliquer le dossier
+                        </button>
+                        <button onclick="deleteCurrentDossier()" class="px-3 py-1.5 text-xs bg-red-50 hover:bg-red-100 text-red-600 font-medium rounded-lg border border-red-200 transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-trash"></i> Supprimer ce dossier
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="space-y-4">
+                        <h3 class="font-bold text-slate-800 text-sm uppercase text-indigo-600 border-b border-slate-100 pb-2">Informations Générales</h3>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Nom du Dossier / Projet</label>
+                            <input type="text" id="dossier-name-input" oninput="saveDossierMeta()" placeholder="Ex: DOSSIER - COURT MÉTRAGE" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Format / Genre</label>
+                                <input type="text" id="dossier-format" oninput="saveDossierMeta()" placeholder="Ex: Court-Métrage / Pub" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Durée Estimée</label>
+                                <input type="text" id="dossier-duration" oninput="saveDossierMeta()" placeholder="Ex: 15 min / 30 sec" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Synopsis / Résumé du projet</label>
+                            <textarea id="dossier-synopsis" oninput="saveDossierMeta()" rows="4" placeholder="Résumé de l'histoire ou présentation succincte du projet..." class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <h3 class="font-bold text-slate-800 text-sm uppercase text-indigo-600 border-b border-slate-100 pb-2">Planning & Notes</h3>
+                        <div class="grid grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Préproduction</label>
+                                <input type="date" id="dossier-date-preprod" onchange="saveDossierMeta()" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-2 text-xs focus:bg-white focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Tournage</label>
+                                <input type="date" id="dossier-date-tournage" onchange="saveDossierMeta()" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-2 text-xs focus:bg-white focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Livraison</label>
+                                <input type="date" id="dossier-date-livraison" onchange="saveDossierMeta()" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-2 text-xs focus:bg-white focus:outline-none">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Note d'Intention / Ambition Artistique</label>
+                            <textarea id="dossier-note" oninput="saveDossierMeta()" rows="4" placeholder="Note du réalisateur ou objectifs de production..." class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Plan de Financement -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                <div class="flex justify-between items-center mb-4 border-b border-slate-200 pb-3">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-lg uppercase">Plan de Financement Prévisionnel</h3>
+                        <p class="text-xs text-slate-500">Subventions, apports, partenariats et fonds propres</p>
+                    </div>
+                    <button onclick="addFinancingLine()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg transition flex items-center gap-1 shadow">
+                        <i class="fa-solid fa-plus"></i> Ajouter une Source
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-100 text-slate-700 uppercase text-xs font-semibold border-b border-slate-200">
+                            <tr>
+                                <th class="py-2.5 px-4">Source / Partner</th>
+                                <th class="py-2.5 px-4">Type de Financement</th>
+                                <th class="py-2.5 px-4 text-center">Statut</th>
+                                <th class="py-2.5 px-4 text-right">Montant</th>
+                                <th class="py-2.5 px-4 text-center w-16 no-print">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="financing-table-body" class="divide-y divide-slate-200">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                        <tfoot class="bg-slate-900 text-white font-bold">
+                            <tr>
+                                <td colspan="3" class="py-3 px-4 text-right">TOTAL FINANCEMENT ACQUIS / PRÉVU :</td>
+                                <td id="financing-total-amount" class="py-3 px-4 text-right text-emerald-400">0</td>
+                                <td class="no-print"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 1: PAGE DE GARDE -->
+        <section id="content-garde" class="tab-content hidden space-y-6">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                <div class="border-b border-slate-200 pb-4 mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-900 uppercase tracking-wide">Fiche Signalétique du Projet</h2>
+                        <p class="text-sm text-slate-500">Renseignez les informations générales de la production</p>
+                    </div>
+                    <div class="inline-flex items-center gap-2 px-3 py-1 bg-indigo-50 border border-indigo-200 rounded-lg text-indigo-700 text-sm">
+                        <i class="fa-solid fa-info-circle"></i>
+                        <span>Les totaux du récapitulatif se mettent à jour automatiquement selon le devis.</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Titre du Film / Projet</label>
+                        <input type="text" id="meta-title" oninput="saveMeta()" placeholder="Ex: NOM DU FILM" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Réalisation</label>
+                        <input type="text" id="meta-director" oninput="saveMeta()" placeholder="Nom du réalisateur / réalisatrice" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Production</label>
+                        <input type="text" id="meta-producer" oninput="saveMeta()" placeholder="Société de production / Producteur" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Version du Devis</label>
+                        <input type="text" id="meta-version" oninput="saveMeta()" placeholder="Ex: DEVIS VERSION N°1" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Date d'établissement</label>
+                        <input type="date" id="meta-date" onchange="saveMeta()" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Taux des Imprévus (%)</label>
+                        <div class="flex items-center">
+                            <input type="number" id="meta-contingency" min="0" max="100" step="0.5" oninput="saveMeta()" class="w-full bg-slate-50 border border-slate-300 rounded-l-lg px-3 py-2 text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            <span class="bg-slate-200 text-slate-700 px-3 py-2 border border-l-0 border-slate-300 rounded-r-lg text-sm">%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Summary Table (Récapitulatif) -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                    <h3 class="font-bold text-slate-800 text-lg uppercase">Récapitulatif Budgétaire Global</h3>
+                    <span class="text-xs text-slate-500">Calcul automatique en temps réel</span>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-100 text-slate-700 uppercase text-xs font-semibold border-b border-slate-200">
+                            <tr>
+                                <th class="py-3 px-6 w-16">Poste</th>
+                                <th class="py-3 px-6">Libellé du Poste</th>
+                                <th class="py-3 px-6 text-right">Budget Prévisionnel</th>
+                                <th class="py-3 px-6 text-right">Dépenses Réelles</th>
+                                <th class="py-3 px-6 text-right">Écart</th>
+                            </tr>
+                        </thead>
+                        <tbody id="summary-table-body" class="divide-y divide-slate-200">
+                            <!-- Populated dynamically via JS -->
+                        </tbody>
+                        <tfoot class="bg-slate-900 text-white font-bold text-base">
+                            <tr>
+                                <td colspan="2" class="py-3.5 px-6 text-right uppercase">Total TTC avant Imprévus :</td>
+                                <td id="sum-before-contingency" class="py-3.5 px-6 text-right">0</td>
+                                <td id="sum-real-before-contingency" class="py-3.5 px-6 text-right">0</td>
+                                <td id="sum-diff-before-contingency" class="py-3.5 px-6 text-right">0</td>
+                            </tr>
+                            <tr class="bg-slate-800 text-indigo-300 text-sm">
+                                <td colspan="2" class="py-2.5 px-6 text-right italic">Imprévus (<span id="summary-contingency-rate">0</span>%) :</td>
+                                <td id="sum-contingency-amount" class="py-2.5 px-6 text-right">0</td>
+                                <td class="py-2.5 px-6 text-right text-slate-400">-</td>
+                                <td class="py-2.5 px-6 text-right text-slate-400">-</td>
+                            </tr>
+                            <tr class="bg-indigo-900 text-white text-lg font-extrabold">
+                                <td colspan="2" class="py-4 px-6 text-right uppercase tracking-wider">TOTAL GÉNÉRAL TTC :</td>
+                                <td id="sum-total-ttc" class="py-4 px-6 text-right text-emerald-400">0</td>
+                                <td id="sum-total-real-ttc" class="py-4 px-6 text-right">0</td>
+                                <td id="sum-total-diff-ttc" class="py-4 px-6 text-right">0</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: DEVIS DÉTAILLÉ -->
+        <section id="content-devis" class="tab-content hidden space-y-6">
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4">
+                <div class="flex items-center gap-2 w-full sm:w-auto">
+                    <button onclick="openDevisModal()" class="w-full sm:w-auto px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg text-sm transition flex items-center justify-center gap-2 shadow">
+                        <i class="fa-solid fa-plus"></i> Ajouter une ligne de dépense
+                    </button>
+                    <button onclick="exportDevisCSV()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm rounded-lg border border-slate-300 transition" title="Exporter CSV">
+                        <i class="fa-solid fa-file-csv"></i> Export CSV
+                    </button>
+                </div>
+                <div class="text-sm text-slate-500 font-medium">
+                    Total Prévisionnel Devis : <span id="devis-header-total" class="font-bold text-indigo-700 text-base">0</span>
+                </div>
+            </div>
+
+            <div id="devis-categories-container" class="space-y-4">
+                <!-- Dynamically Generated Categories -->
+            </div>
+        </section>
+
+        <!-- TAB 3: SOUS-DÉTAIL (SD) DÉPENSES -->
+        <section id="content-sous-detail" class="tab-content hidden space-y-6">
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800">Journal des Factures & Reçus Réels</h2>
+                    <p class="text-xs text-slate-500">Saisissez les dépenses réelles engagées et leurs pièces justificatives</p>
+                </div>
+                <div class="flex items-center gap-2 w-full sm:w-auto">
+                    <button onclick="openSDModal()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg text-sm transition flex items-center gap-2 shadow">
+                        <i class="fa-solid fa-plus"></i> Ajouter une Facture / Reçu
+                    </button>
+                    <button onclick="exportSDCSV()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm rounded-lg border border-slate-300 transition">
+                        <i class="fa-solid fa-file-csv"></i> CSV
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-100 text-slate-700 uppercase text-xs font-semibold border-b border-slate-200">
+                            <tr>
+                                <th class="py-3 px-4">Date</th>
+                                <th class="py-3 px-4">Poste</th>
+                                <th class="py-3 px-4">Facture / Réf</th>
+                                <th class="py-3 px-4">Libellé / Description</th>
+                                <th class="py-3 px-4">Fournisseur / Enseigne</th>
+                                <th class="py-3 px-4 text-right">Montant</th>
+                                <th class="py-3 px-4 text-center">Débiteurs / Avance</th>
+                                <th class="py-3 px-4 text-center">Justificatif</th>
+                                <th class="py-3 px-4 text-center no-print">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sd-table-body" class="divide-y divide-slate-200">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                        <tfoot class="bg-slate-800 text-white font-bold">
+                            <tr>
+                                <td colspan="5" class="py-3 px-4 text-right">TOTAL SOUS-DÉTAIL ENGAGÉ :</td>
+                                <td id="sd-total-amount" class="py-3 px-4 text-right text-emerald-400">0</td>
+                                <td colspan="3"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: CAGNOTTE & RÉGIE -->
+        <section id="content-cagnotte" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-500 uppercase">Total Approvisionné</p>
+                        <p id="cagnotte-total-in" class="text-xl font-bold text-emerald-600">0</p>
+                    </div>
+                    <div class="w-10 h-10 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-arrow-down-left"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-500 uppercase">Total Dépensé (Régie)</p>
+                        <p id="cagnotte-total-out" class="text-xl font-bold text-rose-600">0</p>
+                    </div>
+                    <div class="w-10 h-10 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-arrow-up-right"></i>
+                    </div>
+                </div>
+
+                <div class="bg-indigo-900 text-white p-5 rounded-xl border border-indigo-800 shadow-sm flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-indigo-300 uppercase">Solde Cagnotte Disponible</p>
+                        <p id="cagnotte-balance" class="text-xl font-bold text-white">0</p>
+                    </div>
+                    <div class="w-10 h-10 bg-indigo-700 text-white rounded-full flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-wallet"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex justify-between items-center">
+                <h3 class="font-bold text-slate-800">Mouvements de Cagnotte / Caisse de Tournage</h3>
+                <button onclick="openCagnotteModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition flex items-center gap-2">
+                    <i class="fa-solid fa-plus"></i> Nouveau Mouvement
+                </button>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-100 text-slate-700 uppercase text-xs font-semibold border-b border-slate-200">
+                            <tr>
+                                <th class="py-3 px-4">Date</th>
+                                <th class="py-3 px-4">Type</th>
+                                <th class="py-3 px-4">Motif / Libellé</th>
+                                <th class="py-3 px-4 text-right">Montant</th>
+                                <th class="py-3 px-4">Remarques</th>
+                                <th class="py-3 px-4 text-center no-print">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cagnotte-table-body" class="divide-y divide-slate-200">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 5: RELEVÉ BANQUAIRE -->
+        <section id="content-releve" class="tab-content hidden space-y-6">
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex justify-between items-center">
+                <div>
+                    <h3 class="font-bold text-slate-800">Relevé & Suivi des Dépenses Bancaires</h3>
+                    <p class="text-xs text-slate-500">Rapprochement des sorties de compte bancaire</p>
+                </div>
+                <button onclick="openReleveModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-sm font-medium rounded-lg transition flex items-center gap-2">
+                    <i class="fa-solid fa-plus"></i> Ajouter Entrée Banque
+                </button>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-100 text-slate-700 uppercase text-xs font-semibold border-b border-slate-200">
+                            <tr>
+                                <th class="py-3 px-4">Date</th>
+                                <th class="py-3 px-4">Description Opération</th>
+                                <th class="py-3 px-4 text-right">Montant</th>
+                                <th class="py-3 px-4 text-center">Statut Rapprochement</th>
+                                <th class="py-3 px-4 text-center no-print">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="releve-table-body" class="divide-y divide-slate-200">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 6: TABLEAU DE BORD & GRAPHIQUES -->
+        <section id="content-dashboard" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Chart 1: Cost breakdown -->
+                <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                    <h3 class="font-bold text-slate-800 text-base mb-4">Répartition des Coûts Prévisionnels</h3>
+                    <div class="h-64 relative">
+                        <canvas id="chart-categories"></canvas>
+                    </div>
+                </div>
+
+                <!-- Chart 2: Budget vs Real comparison -->
+                <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                    <h3 class="font-bold text-slate-800 text-base mb-4">Prévisionnel vs Dépenses Réelles</h3>
+                    <div class="h-64 relative">
+                        <canvas id="chart-comparison"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- MODAL 1: ADD DEVIS ITEM -->
+    <div id="modal-devis" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden">
+            <div class="bg-indigo-600 px-6 py-4 text-white flex justify-between items-center">
+                <h3 class="font-bold text-lg">Nouvelle ligne de Devis</h3>
+                <button onclick="closeModal('modal-devis')" class="text-indigo-200 hover:text-white text-xl">&times;</button>
+            </div>
+            <form id="form-devis" onsubmit="saveDevisItem(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Poste Budgétaire</label>
+                    <select id="devis-poste-idx" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        <!-- Options generated dynamically -->
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Code / N° Sous-poste</label>
+                    <input type="text" id="devis-code" placeholder="Ex: 11. ou 52." class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Libellé de la Dépense</label>
+                    <input type="text" id="devis-label" required placeholder="Ex: Chef Opérateur / Location Matériel" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+                <div class="grid grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Quantité</label>
+                        <input type="number" id="devis-qty" min="0" step="any" value="1" oninput="calcDevisModalTotal()" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Unité</label>
+                        <input type="text" id="devis-unit" placeholder="jours, fft, sem..." class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Tarif Unitaire</label>
+                        <input type="number" id="devis-rate" min="0" step="any" value="0" oninput="calcDevisModalTotal()" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                </div>
+                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 flex justify-between items-center text-sm">
+                    <span class="font-semibold text-slate-600">Total Prévisionnel :</span>
+                    <span id="devis-modal-calculated" class="font-bold text-indigo-700 text-base">0</span>
+                </div>
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeModal('modal-devis')" class="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg text-sm">Annuler</button>
+                    <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg text-sm shadow">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: ADD SD ITEM -->
+    <div id="modal-sd" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden">
+            <div class="bg-emerald-600 px-6 py-4 text-white flex justify-between items-center">
+                <h3 class="font-bold text-lg">Ajouter une Facture / Reçu</h3>
+                <button onclick="closeModal('modal-sd')" class="text-emerald-200 hover:text-white text-xl">&times;</button>
+            </div>
+            <form id="form-sd" onsubmit="saveSDItem(event)" class="p-6 space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Date</label>
+                        <input type="date" id="sd-date" required class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">N° Facture / Réf</label>
+                        <input type="text" id="sd-ref" placeholder="Ex: FAC-2026-001" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Poste Associé</label>
+                    <select id="sd-poste" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        <!-- Options generated dynamically -->
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Libellé Dépense</label>
+                    <input type="text" id="sd-label" required placeholder="Ex: Achat fournitures régie J1" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Fournisseur / Enseigne</label>
+                        <input type="text" id="sd-supplier" placeholder="Ex: Total / Carrefour / Prestataire" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Montant</label>
+                        <input type="number" id="sd-amount" step="any" required placeholder="0" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Payé par / Débiteur</label>
+                        <input type="text" id="sd-debtor" placeholder="Ex: Prod / Avance Régisseur" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Justificatif Reçu ?</label>
+                        <select id="sd-receipt" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            <option value="Oui">Oui (Facture / Reçu disponible)</option>
+                            <option value="En attente">En attente / Relancé</option>
+                            <option value="Non">Non disponible</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeModal('modal-sd')" class="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg text-sm">Annuler</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg text-sm shadow">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 3: CAGNOTTE ITEM -->
+    <div id="modal-cagnotte" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden">
+            <div class="bg-indigo-700 px-6 py-4 text-white flex justify-between items-center">
+                <h3 class="font-bold text-lg">Mouvement de Cagnotte</h3>
+                <button onclick="closeModal('modal-cagnotte')" class="text-indigo-200 hover:text-white text-xl">&times;</button>
+            </div>
+            <form id="form-cagnotte" onsubmit="saveCagnotteItem(event)" class="p-6 space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Date</label>
+                        <input type="date" id="cagnotte-date" required class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Type de Mouvement</label>
+                        <select id="cagnotte-type" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            <option value="credit">+ Approvisionnement / Avance</option>
+                            <option value="debit">- Dépense Régie / Retrait</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Motif / Libellé</label>
+                    <input type="text" id="cagnotte-label" required placeholder="Ex: Remise d'espèces régisseur" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Montant</label>
+                    <input type="number" id="cagnotte-amount" step="any" required placeholder="0" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Remarques / Titulaire</label>
+                    <input type="text" id="cagnotte-note" placeholder="Commentaire optionnel" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeModal('modal-cagnotte')" class="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg text-sm">Annuler</button>
+                    <button type="submit" class="px-5 py-2 bg-indigo-700 hover:bg-indigo-800 text-white font-medium rounded-lg text-sm shadow">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 4: RELEVÉ ITEM -->
+    <div id="modal-releve" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden">
+            <div class="bg-slate-800 px-6 py-4 text-white flex justify-between items-center">
+                <h3 class="font-bold text-lg">Entrée Relevé Bancaire</h3>
+                <button onclick="closeModal('modal-releve')" class="text-slate-400 hover:text-white text-xl">&times;</button>
+            </div>
+            <form id="form-releve" onsubmit="saveReleveItem(event)" class="p-6 space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Date Opération</label>
+                        <input type="date" id="releve-date" required class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-slate-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Montant</label>
+                        <input type="number" id="releve-amount" step="any" required placeholder="0" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-slate-500 focus:outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Description / Intitulé Banque</label>
+                    <input type="text" id="releve-desc" required placeholder="Ex: Virement reçu ou Prélèvement matériel" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-slate-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Statut Rapprochement</label>
+                    <select id="releve-status" class="w-full border border-slate-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-slate-500 focus:outline-none">
+                        <option value="Rapproché">Rapproché (Validé)</option>
+                        <option value="En attente">En attente de justificatif</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeModal('modal-releve')" class="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg text-sm">Annuler</button>
+                    <button type="submit" class="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white font-medium rounded-lg text-sm shadow">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 5: NEW DOSSIER -->
+    <div id="modal-new-dossier" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden">
+            <div class="bg-indigo-600 px-6 py-4 text-white flex justify-between items-center">
+                <h3 class="font-bold text-lg"><i class="fa-solid fa-folder-plus mr-2"></i>Nouveau Dossier de Production</h3>
+                <button onclick="closeModal('modal-new-dossier')" class="text-indigo-200 hover:text-white text-xl">&times;</button>
+            </div>
+            <form id="form-new-dossier" onsubmit="createNewDossierFromModal(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nom du Nouveau Dossier / Projet</label>
+                    <input type="text" id="new-dossier-name" required placeholder="Ex: DOSSIER - PROJET SERIE TV" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeModal('modal-new-dossier')" class="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg text-sm">Annuler</button>
+                    <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg text-sm shadow">Créer le Dossier</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 6: IPAD INSTALLATION GUIDE -->
+    <div id="modal-ipad-install" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+            <div class="bg-indigo-900 px-6 py-5 text-white flex justify-between items-center">
+                <div class="flex items-center gap-3">
+                    <div class="bg-indigo-700 p-2 rounded-xl">
+                        <i class="fa-solid fa-tablet-screen-button text-xl text-indigo-200"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base leading-tight">Installer sur votre iPad</h3>
+                        <p class="text-xs text-indigo-300">Ajouter à l'écran d'accueil Safari</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('modal-ipad-install')" class="text-indigo-300 hover:text-white text-2xl font-light">&times;</button>
+            </div>
+            
+            <div class="p-6 space-y-5 text-slate-700 text-sm">
+                <p class="text-xs text-slate-500 bg-indigo-50 p-3 rounded-xl border border-indigo-100 flex items-center gap-2">
+                    <i class="fa-solid fa-circle-info text-indigo-600 text-base flex-shrink-0"></i>
+                    <span>Une fois installée, l'application s'ouvrira en plein écran comme une vraie application iPad et marchera même sans réseau.</span>
+                </p>
+
+                <div class="space-y-4">
+                    <div class="flex items-start gap-3">
+                        <div class="w-7 h-7 bg-indigo-600 text-white font-bold rounded-full flex items-center justify-center text-xs flex-shrink-0 mt-0.5">1</div>
+                        <div>
+                            <p class="font-bold text-slate-800 text-xs uppercase">Appuyez sur "Partager"</p>
+                            <p class="text-xs text-slate-600 mt-0.5">Cliquez sur l'icône de partage <i class="fa-solid fa-arrow-up-from-bracket text-indigo-600 font-bold mx-1"></i> dans Safari sur votre iPad (en haut à droite ou en bas).</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start gap-3">
+                        <div class="w-7 h-7 bg-indigo-600 text-white font-bold rounded-full flex items-center justify-center text-xs flex-shrink-0 mt-0.5">2</div>
+                        <div>
+                            <p class="font-bold text-slate-800 text-xs uppercase">Sélectionnez "Sur l'écran d'accueil"</p>
+                            <p class="text-xs text-slate-600 mt-0.5">Faites défiler le menu vers le bas et touchez <span class="font-semibold text-slate-800"><i class="fa-regular fa-square-plus text-indigo-600 mx-1"></i> Sur l'écran d'accueil</span>.</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start gap-3">
+                        <div class="w-7 h-7 bg-indigo-600 text-white font-bold rounded-full flex items-center justify-center text-xs flex-shrink-0 mt-0.5">3</div>
+                        <div>
+                            <p class="font-bold text-slate-800 text-xs uppercase">Validez en appuyant sur "Ajouter"</p>
+                            <p class="text-xs text-slate-600 mt-0.5">Appuyez sur <span class="font-bold text-indigo-700">Ajouter</span> en haut à droite. L'icône apparaîtra directement sur votre iPad !</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-2">
+                    <button type="button" onclick="closeModal('modal-ipad-install')" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-xs transition shadow">
+                        J'ai compris
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+    <!-- JAVASCRIPT APPLICATION LOGIC -->
+    <script>
+        // STANDARD 9 CATEGORIES FOR FILM & AUDIOVISUAL PRODUCTION
+        const DEFAULT_POSTES = [
+            "1. Droits artistiques",
+            "2. Personnel",
+            "3. Interprétations / Équipe artistique",
+            "4. Charges sociales et fiscales",
+            "5. Décors, Costumes & HMC",
+            "6. Transports, Défraiements & Régie",
+            "7. Moyens techniques",
+            "8. Postproduction image et son",
+            "9. Assurances & Divers"
+        ];
+
+        // FACTORY FOR BLANK DOSSIER
+        function createBlankDossierObj(id, name) {
+            return {
+                id: id || 'dossier_' + Date.now(),
+                name: name || 'NOUVEAU DOSSIER',
+                format: '',
+                duration: '',
+                synopsis: '',
+                note: '',
+                dates: { preprod: '', tournage: '', livraison: '' },
+                financing: [],
+                meta: {
+                    projectTitle: name || 'PROJET SANS TITRE',
+                    director: '',
+                    producer: '',
+                    version: 'DEVIS N°1',
+                    date: new Date().toISOString().split('T')[0],
+                    currency: 'XOF',
+                    contingencyPercent: 10
+                },
+                devis: [],
+                sousDetail: [],
+                cagnotte: [],
+                releve: []
+            };
+        }
+
+        // GLOBAL MULTI-DOSSIERS APP STATE
+        let globalStore = {
+            activeDossierId: null,
+            dossiers: []
+        };
+
+        // HELPER TO GET CURRENT ACTIVE DOSSIER
+        function getActiveDossier() {
+            if (!globalStore.dossiers || globalStore.dossiers.length === 0) {
+                const init = createBlankDossierObj('dossier_default', 'Dossier Projet N°1');
+                globalStore.dossiers = [init];
+                globalStore.activeDossierId = init.id;
+            }
+            let current = globalStore.dossiers.find(d => d.id === globalStore.activeDossierId);
+            if (!current) {
+                current = globalStore.dossiers[0];
+                globalStore.activeDossierId = current.id;
+            }
+            return current;
+        }
+
+        let appState = getActiveDossier();
+
+        // Chart instances
+        let chartCategories = null;
+        let chartComparison = null;
+
+        // TOAST NOTIFICATIONS
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `p-3 px-4 rounded-lg shadow-lg text-white text-xs font-medium flex items-center justify-between gap-3 pointer-events-auto transition-all duration-300 transform translate-y-2 opacity-0 ${type === 'error' ? 'bg-rose-600' : 'bg-slate-800'}`;
+            toast.innerHTML = `<span>${message}</span><button onclick="this.parentElement.remove()" class="text-slate-300 hover:text-white">&times;</button>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 10);
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // ON INITIAL LOAD
+        window.addEventListener('DOMContentLoaded', () => {
+            registerServiceWorker();
+            loadFromLocalStorage();
+            populatePostesDropdowns();
+            renderDossierSelector();
+            renderAll();
+        });
+
+        // SERVICE WORKER FOR PWA OFFLINE MODE
+        function registerServiceWorker() {
+            if ('serviceWorker' in navigator) {
+                const swCode = `
+                    self.addEventListener('install', (e) => self.skipWaiting());
+                    self.addEventListener('activate', (e) => self.clients.claim());
+                    self.addEventListener('fetch', (e) => {
+                        e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+                    });
+                `;
+                try {
+                    const blob = new Blob([swCode], { type: 'application/javascript' });
+                    const swUrl = URL.createObjectURL(blob);
+                    navigator.serviceWorker.register(swUrl).catch(() => {});
+                } catch(e) {}
+            }
+        }
+
+        function openIPadInstallModal() {
+            openModal('modal-ipad-install');
+        }
+
+        // PERSISTENCE & LOCAL STORAGE
+        function saveToLocalStorage() {
+            localStorage.setItem('budget_app_multi_dossiers', JSON.stringify(globalStore));
+        }
+
+        function loadFromLocalStorage() {
+            const saved = localStorage.getItem('budget_app_multi_dossiers');
+            if (saved) {
+                try {
+                    globalStore = JSON.parse(saved);
+                } catch(e) {
+                    console.error("Erreur lecture stockage", e);
+                }
+            }
+            if (!globalStore.dossiers || globalStore.dossiers.length === 0) {
+                const init = createBlankDossierObj('dossier_1', 'Dossier Projet N°1');
+                globalStore.dossiers = [init];
+                globalStore.activeDossierId = init.id;
+            }
+            appState = getActiveDossier();
+        }
+
+        function renderDossierSelector() {
+            const select = document.getElementById('dossier-select');
+            select.innerHTML = '';
+            globalStore.dossiers.forEach(d => {
+                const opt = document.createElement('option');
+                opt.value = d.id;
+                opt.innerText = d.name || 'Dossier sans nom';
+                if (d.id === globalStore.activeDossierId) opt.selected = true;
+                select.appendChild(opt);
+            });
+        }
+
+        function switchDossier(id) {
+            globalStore.activeDossierId = id;
+            appState = getActiveDossier();
+            saveToLocalStorage();
+            renderAll();
+            showToast(`Dossier "${appState.name}" activé`);
+        }
+
+        function openNewDossierModal() {
+            document.getElementById('form-new-dossier').reset();
+            openModal('modal-new-dossier');
+        }
+
+        function createNewDossierFromModal(e) {
+            e.preventDefault();
+            const name = document.getElementById('new-dossier-name').value.trim();
+            const newDossier = createBlankDossierObj(null, name);
+            globalStore.dossiers.push(newDossier);
+            globalStore.activeDossierId = newDossier.id;
+            appState = newDossier;
+            saveToLocalStorage();
+            renderDossierSelector();
+            renderAll();
+            closeModal('modal-new-dossier');
+            showToast(`Nouveau dossier "${name}" créé !`);
+        }
+
+        function duplicateCurrentDossier() {
+            const current = getActiveDossier();
+            const copy = JSON.parse(JSON.stringify(current));
+            copy.id = 'dossier_' + Date.now();
+            copy.name = current.name + ' (Copie)';
+            if (copy.meta) copy.meta.projectTitle = (copy.meta.projectTitle || '') + ' (Copie)';
+            globalStore.dossiers.push(copy);
+            globalStore.activeDossierId = copy.id;
+            appState = copy;
+            saveToLocalStorage();
+            renderDossierSelector();
+            renderAll();
+            showToast("Le dossier a été dupliqué avec succès !");
+        }
+
+        function deleteCurrentDossier() {
+            if (globalStore.dossiers.length <= 1) {
+                showToast("Impossible de supprimer le seul dossier restant.", 'error');
+                return;
+            }
+            const deletedName = appState.name;
+            globalStore.dossiers = globalStore.dossiers.filter(d => d.id !== appState.id);
+            globalStore.activeDossierId = globalStore.dossiers[0].id;
+            appState = getActiveDossier();
+            saveToLocalStorage();
+            renderDossierSelector();
+            renderAll();
+            showToast(`Le dossier "${deletedName}" a été supprimé.`);
+        }
+
+        function clearAllData() {
+            const currentId = appState.id;
+            const fresh = createBlankDossierObj(currentId, appState.name);
+            const idx = globalStore.dossiers.findIndex(d => d.id === currentId);
+            if (idx !== -1) globalStore.dossiers[idx] = fresh;
+            appState = fresh;
+            saveToLocalStorage();
+            renderAll();
+            showToast("Le dossier actuel a été réinitialisé à zéro.");
+        }
+
+        function loadSampleData() {
+            appState.meta.projectTitle = "COURT MÉTRAGE TEST";
+            appState.meta.director = "Aïssatou Diallo";
+            appState.meta.producer = "Cinéma Afrique Prod";
+            appState.meta.version = "VERSION V1";
+            appState.meta.date = new Date().toISOString().split('T')[0];
+            appState.meta.currency = "XOF";
+            appState.meta.contingencyPercent = 10;
+
+            appState.devis = [
+                { id: 1, posteIdx: 0, code: "11.", label: "Achat droits scénario", qty: 1, unit: "fft", rate: 250000 },
+                { id: 2, posteIdx: 1, code: "21.", label: "Chef Opérateur (5 jours)", qty: 5, unit: "jours", rate: 50000 },
+                { id: 3, posteIdx: 5, code: "61.", label: "Carburant & Transport équipe", qty: 1, unit: "fft", rate: 120000 },
+                { id: 4, posteIdx: 6, code: "71.", label: "Location Caméra & Objectifs", qty: 5, unit: "jours", rate: 80000 }
+            ];
+            appState.sousDetail = [
+                { id: 1, date: new Date().toISOString().split('T')[0], posteIdx: 5, ref: "FAC-001", label: "Plein d'essence véhicules régie", supplier: "TotalEnergies", amount: 45000, debtor: "Régisseur principal", receipt: "Oui" }
+            ];
+            appState.cagnotte = [
+                { id: 1, date: new Date().toISOString().split('T')[0], type: "credit", label: "Avance de caisse production", amount: 200000, note: "Espèces" },
+                { id: 2, date: new Date().toISOString().split('T')[0], type: "debit", label: "Achat repas équipe J1", amount: 35000, note: "Régie" }
+            ];
+            appState.releve = [
+                { id: 1, date: new Date().toISOString().split('T')[0], desc: "Virement Avance CNC / Subvention", amount: 1000000, status: "Rapproché" }
+            ];
+
+            saveToLocalStorage();
+            renderAll();
+            showToast("Données d'exemple chargées !");
+        }
+
+        // FORMATTERS
+        function formatCurrency(val) {
+            const num = Number(val) || 0;
+            const curr = appState.meta ? (appState.meta.currency || 'XOF') : 'XOF';
+            
+            if (curr === 'XOF') {
+                return new Intl.NumberFormat('fr-FR').format(Math.round(num)) + ' XOF';
+            } else if (curr === 'EUR') {
+                return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(num);
+            } else {
+                return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(num);
+            }
+        }
+
+        function updateCurrency(val) {
+            if (!appState.meta) appState.meta = {};
+            appState.meta.currency = val;
+            saveToLocalStorage();
+            renderAll();
+        }
+
+        function populatePostesDropdowns() {
+            const devisSelect = document.getElementById('devis-poste-idx');
+            const sdSelect = document.getElementById('sd-poste');
+            
+            let html = '';
+            DEFAULT_POSTES.forEach((p, idx) => {
+                html += `<option value="${idx}">${p}</option>`;
+            });
+            devisSelect.innerHTML = html;
+            sdSelect.innerHTML = html;
+        }
+
+        // NAVIGATION TABS
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-indigo-50', 'text-indigo-600', 'font-semibold');
+                btn.classList.add('text-slate-600');
+            });
+
+            const targetContent = document.getElementById(`content-${tabId}`);
+            if (targetContent) {
+                targetContent.classList.remove('hidden');
+            }
+
+            const activeBtn = document.getElementById(`tab-${tabId}`);
+            if (activeBtn) {
+                activeBtn.classList.add('bg-indigo-50', 'text-indigo-600', 'font-semibold');
+                activeBtn.classList.remove('text-slate-600');
+            }
+
+            renderAll();
+        }
+
+        function saveDossierMeta() {
+            appState.name = document.getElementById('dossier-name-input').value || 'Dossier sans nom';
+            appState.format = document.getElementById('dossier-format').value;
+            appState.duration = document.getElementById('dossier-duration').value;
+            appState.synopsis = document.getElementById('dossier-synopsis').value;
+            appState.note = document.getElementById('dossier-note').value;
+            
+            if (!appState.dates) appState.dates = {};
+            appState.dates.preprod = document.getElementById('dossier-date-preprod').value;
+            appState.dates.tournage = document.getElementById('dossier-date-tournage').value;
+            appState.dates.livraison = document.getElementById('dossier-date-livraison').value;
+
+            if (appState.meta) {
+                appState.meta.projectTitle = appState.name;
+                document.getElementById('meta-title').value = appState.name;
+            }
+
+            saveToLocalStorage();
+            renderDossierSelector();
+            document.getElementById('display-dossier-title').innerText = appState.name;
+        }
+
+        function renderDossierTab() {
+            document.getElementById('display-dossier-title').innerText = appState.name || 'Dossier de Production';
+            document.getElementById('dossier-name-input').value = appState.name || '';
+            document.getElementById('dossier-format').value = appState.format || '';
+            document.getElementById('dossier-duration').value = appState.duration || '';
+            document.getElementById('dossier-synopsis').value = appState.synopsis || '';
+            document.getElementById('dossier-note').value = appState.note || '';
+
+            const dates = appState.dates || {};
+            document.getElementById('dossier-date-preprod').value = dates.preprod || '';
+            document.getElementById('dossier-date-tournage').value = dates.tournage || '';
+            document.getElementById('dossier-date-livraison').value = dates.livraison || '';
+
+            renderFinancingTable();
+        }
+
+        function addFinancingLine() {
+            if (!appState.financing) appState.financing = [];
+            appState.financing.push({
+                id: Date.now(),
+                source: 'Nouveau Partenaire / Organisme',
+                type: 'Subvention / Apport',
+                status: 'En attente',
+                amount: 0
+            });
+            saveToLocalStorage();
+            renderFinancingTable();
+        }
+
+        function deleteFinancingLine(id) {
+            appState.financing = (appState.financing || []).filter(f => f.id !== id);
+            saveToLocalStorage();
+            renderFinancingTable();
+        }
+
+        function updateFinancingField(id, field, val) {
+            const item = (appState.financing || []).find(f => f.id === id);
+            if (item) {
+                item[field] = field === 'amount' ? parseFloat(val) || 0 : val;
+                saveToLocalStorage();
+                renderFinancingTable();
+            }
+        }
+
+        function renderFinancingTable() {
+            const tbody = document.getElementById('financing-table-body');
+            tbody.innerHTML = '';
+            let total = 0;
+
+            const list = appState.financing || [];
+            if (list.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="py-6 text-center text-xs text-slate-400 italic">
+                            Aucun financement saisi. Cliquez sur "Ajouter une Source" ci-dessus.
+                        </td>
+                    </tr>
+                `;
+            } else {
+                list.forEach(item => {
+                    const amt = Number(item.amount) || 0;
+                    total += amt;
+                    const tr = document.createElement('tr');
+                    tr.className = "border-t border-slate-100 hover:bg-slate-50";
+                    tr.innerHTML = `
+                        <td class="py-2 px-3">
+                            <input type="text" value="${item.source || ''}" onchange="updateFinancingField(${item.id}, 'source', this.value)" class="w-full bg-transparent border-b border-dashed border-slate-300 text-xs font-semibold focus:outline-none">
+                        </td>
+                        <td class="py-2 px-3">
+                            <input type="text" value="${item.type || ''}" onchange="updateFinancingField(${item.id}, 'type', this.value)" class="w-full bg-transparent border-b border-dashed border-slate-300 text-xs text-slate-600 focus:outline-none">
+                        </td>
+                        <td class="py-2 px-3 text-center">
+                            <select onchange="updateFinancingField(${item.id}, 'status', this.value)" class="bg-slate-100 text-xs rounded px-2 py-1 font-medium text-slate-700">
+                                <option value="Acquis" ${item.status === 'Acquis' ? 'selected' : ''}>Acquis (Confirmé)</option>
+                                <option value="En attente" ${item.status === 'En attente' ? 'selected' : ''}>En attente</option>
+                                <option value="Demandé" ${item.status === 'Demandé' ? 'selected' : ''}>Demandé / Relancé</option>
+                            </select>
+                        </td>
+                        <td class="py-2 px-3 text-right">
+                            <input type="number" value="${item.amount || 0}" onchange="updateFinancingField(${item.id}, 'amount', this.value)" class="w-28 text-right bg-transparent border-b border-dashed border-slate-300 text-xs font-bold text-slate-800 focus:outline-none">
+                        </td>
+                        <td class="py-2 px-3 text-center no-print">
+                            <button onclick="deleteFinancingLine(${item.id})" class="text-rose-500 hover:text-rose-700 text-xs">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            document.getElementById('financing-total-amount').innerText = formatCurrency(total);
+        }
+
+        // RENDER ALL
+        function renderAll() {
+            appState = getActiveDossier();
+
+            if (!appState.meta) appState.meta = {};
+            document.getElementById('meta-title').value = appState.meta.projectTitle || appState.name || '';
+            document.getElementById('meta-director').value = appState.meta.director || '';
+            document.getElementById('meta-producer').value = appState.meta.producer || '';
+            document.getElementById('meta-version').value = appState.meta.version || '';
+            document.getElementById('meta-date').value = appState.meta.date || '';
+            document.getElementById('meta-contingency').value = appState.meta.contingencyPercent ?? 10;
+            document.getElementById('currency-select').value = appState.meta.currency || 'XOF';
+
+            document.getElementById('badge-devis-count').innerText = (appState.devis || []).length;
+            document.getElementById('badge-sd-count').innerText = (appState.sousDetail || []).length;
+            document.getElementById('badge-cagnotte-count').innerText = (appState.cagnotte || []).length;
+            document.getElementById('badge-releve-count').innerText = (appState.releve || []).length;
+
+            renderDossierTab();
+            renderPageDeGarde();
+            renderDevis();
+            renderSousDetail();
+            renderCagnotte();
+            renderReleve();
+        }
+
+        function saveMeta() {
+            appState.meta.projectTitle = document.getElementById('meta-title').value;
+            appState.meta.director = document.getElementById('meta-director').value;
+            appState.meta.producer = document.getElementById('meta-producer').value;
+            appState.meta.version = document.getElementById('meta-version').value;
+            appState.meta.date = document.getElementById('meta-date').value;
+            appState.meta.contingencyPercent = parseFloat(document.getElementById('meta-contingency').value) || 0;
+            
+            saveToLocalStorage();
+            renderPageDeGarde();
+        }
+
+        // PAGE DE GARDE RENDER
+        function renderPageDeGarde() {
+            const tbody = document.getElementById('summary-table-body');
+            tbody.innerHTML = '';
+
+            let grandTotalPrev = 0;
+            let grandTotalReal = 0;
+
+            DEFAULT_POSTES.forEach((posteLabel, idx) => {
+                const catDevis = (appState.devis || []).filter(item => Number(item.posteIdx) === idx);
+                const prevTotal = catDevis.reduce((sum, item) => sum + (item.qty * item.rate), 0);
+
+                const catSD = (appState.sousDetail || []).filter(item => Number(item.posteIdx) === idx);
+                const realTotal = catSD.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+
+                const diff = prevTotal - realTotal;
+
+                grandTotalPrev += prevTotal;
+                grandTotalReal += realTotal;
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition";
+                tr.innerHTML = `
+                    <td class="py-3 px-6 font-bold text-indigo-600">${idx + 1}</td>
+                    <td class="py-3 px-6 font-medium text-slate-800">${posteLabel}</td>
+                    <td class="py-3 px-6 text-right font-semibold">${formatCurrency(prevTotal)}</td>
+                    <td class="py-3 px-6 text-right text-slate-700">${formatCurrency(realTotal)}</td>
+                    <td class="py-3 px-6 text-right ${diff < 0 ? 'text-rose-600 font-bold' : 'text-slate-600'}">${formatCurrency(diff)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            const rate = appState.meta.contingencyPercent || 0;
+            const contingencyAmount = grandTotalPrev * (rate / 100);
+            const grandTotalTTC = grandTotalPrev + contingencyAmount;
+            const grandTotalRealTTC = grandTotalReal;
+            const grandDiff = grandTotalTTC - grandTotalRealTTC;
+
+            document.getElementById('sum-before-contingency').innerText = formatCurrency(grandTotalPrev);
+            document.getElementById('sum-real-before-contingency').innerText = formatCurrency(grandTotalReal);
+            document.getElementById('sum-diff-before-contingency').innerText = formatCurrency(grandTotalPrev - grandTotalReal);
+
+            document.getElementById('summary-contingency-rate').innerText = rate;
+            document.getElementById('sum-contingency-amount').innerText = formatCurrency(contingencyAmount);
+
+            document.getElementById('sum-total-ttc').innerText = formatCurrency(grandTotalTTC);
+            document.getElementById('sum-total-real-ttc').innerText = formatCurrency(grandTotalRealTTC);
+            document.getElementById('sum-total-diff-ttc').innerText = formatCurrency(grandDiff);
+
+            document.getElementById('devis-header-total').innerText = formatCurrency(grandTotalPrev);
+        }
+
+        // DEVIS RENDER
+        function renderDevis() {
+            const container = document.getElementById('devis-categories-container');
+            container.innerHTML = '';
+
+            DEFAULT_POSTES.forEach((posteLabel, idx) => {
+                const items = (appState.devis || []).filter(item => Number(item.posteIdx) === idx);
+                const categoryTotal = items.reduce((sum, item) => sum + (item.qty * item.rate), 0);
+
+                const catSD = (appState.sousDetail || []).filter(item => Number(item.posteIdx) === idx);
+                const categoryReal = catSD.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+                const categoryDiff = categoryTotal - categoryReal;
+
+                const card = document.createElement('div');
+                card.className = "bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden";
+
+                let rowsHtml = '';
+                if (items.length === 0) {
+                    rowsHtml = `
+                        <tr>
+                            <td colspan="7" class="py-4 text-center text-xs text-slate-400 italic">
+                                Aucune ligne dans ce poste. Cliquez sur "Ligne" pour en ajouter une.
+                            </td>
+                        </tr>
+                    `;
+                } else {
+                    items.forEach(item => {
+                        const total = item.qty * item.rate;
+                        rowsHtml += `
+                            <tr class="hover:bg-slate-50 transition border-t border-slate-100">
+                                <td class="py-2.5 px-4 font-mono text-xs text-slate-500">${item.code || '-'}</td>
+                                <td class="py-2.5 px-4 font-medium text-slate-800">${item.label}</td>
+                                <td class="py-2.5 px-4 text-center text-slate-600">${item.qty}</td>
+                                <td class="py-2.5 px-4 text-center text-slate-500 text-xs">${item.unit || '-'}</td>
+                                <td class="py-2.5 px-4 text-right text-slate-600">${formatCurrency(item.rate)}</td>
+                                <td class="py-2.5 px-4 text-right font-bold text-slate-900">${formatCurrency(total)}</td>
+                                <td class="py-2.5 px-4 text-center no-print">
+                                    <button onclick="deleteDevisItem(${item.id})" class="text-rose-500 hover:text-rose-700 px-2 py-1 text-xs">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                }
+
+                card.innerHTML = `
+                    <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2">
+                        <h4 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                            <span class="w-6 h-6 bg-indigo-100 text-indigo-700 rounded-full inline-flex items-center justify-center text-xs font-bold">${idx + 1}</span>
+                            ${posteLabel}
+                        </h4>
+                        <div class="flex items-center gap-3 text-xs">
+                            <span class="text-slate-500">Prév : <strong class="text-indigo-700 font-bold">${formatCurrency(categoryTotal)}</strong></span>
+                            <span class="text-slate-300">|</span>
+                            <span class="text-slate-500">Réel : <strong class="text-emerald-700 font-bold">${formatCurrency(categoryReal)}</strong></span>
+                            <span class="text-slate-300">|</span>
+                            <span class="text-slate-500">Écart : <strong class="${categoryDiff < 0 ? 'text-rose-600' : 'text-slate-700'} font-bold">${formatCurrency(categoryDiff)}</strong></span>
+                            <button onclick="openDevisModalWithPoste(${idx})" class="text-xs bg-white hover:bg-slate-100 text-indigo-600 border border-indigo-200 px-2.5 py-1 rounded-lg transition no-print flex items-center gap-1 ml-2">
+                                <i class="fa-solid fa-plus text-[10px]"></i> Ligne
+                            </button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-slate-50/50 text-slate-500 uppercase text-[11px] font-semibold border-b border-slate-100">
+                                <tr>
+                                    <th class="py-2 px-4 w-20">Code</th>
+                                    <th class="py-2 px-4">Désignation</th>
+                                    <th class="py-2 px-4 text-center w-20">Qté</th>
+                                    <th class="py-2 px-4 text-center w-20">Unité</th>
+                                    <th class="py-2 px-4 text-right w-28">P.U</th>
+                                    <th class="py-2 px-4 text-right w-32">Total</th>
+                                    <th class="py-2 px-4 text-center w-16 no-print">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rowsHtml}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // SOUS DETAIL RENDER
+        function renderSousDetail() {
+            const tbody = document.getElementById('sd-table-body');
+            tbody.innerHTML = '';
+
+            let totalSD = 0;
+            const items = appState.sousDetail || [];
+
+            if (items.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="9" class="py-8 text-center text-slate-400 italic">
+                            Aucune dépense réelle enregistrée. Cliquez sur "Ajouter une Facture / Reçu".
+                        </td>
+                    </tr>
+                `;
+            } else {
+                items.forEach(item => {
+                    const amount = Number(item.amount) || 0;
+                    totalSD += amount;
+                    const posteName = DEFAULT_POSTES[item.posteIdx] || 'Divers';
+
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-slate-50 transition";
+                    tr.innerHTML = `
+                        <td class="py-2.5 px-4 text-xs text-slate-600">${item.date || '-'}</td>
+                        <td class="py-2.5 px-4 text-xs font-semibold text-indigo-700">${posteName}</td>
+                        <td class="py-2.5 px-4 font-mono text-xs text-slate-500">${item.ref || '-'}</td>
+                        <td class="py-2.5 px-4 font-medium text-slate-800">${item.label}</td>
+                        <td class="py-2.5 px-4 text-xs text-slate-600">${item.supplier || '-'}</td>
+                        <td class="py-2.5 px-4 text-right font-bold text-slate-900">${formatCurrency(amount)}</td>
+                        <td class="py-2.5 px-4 text-center text-xs text-slate-600">${item.debtor || '-'}</td>
+                        <td class="py-2.5 px-4 text-center">
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${item.receipt === 'Oui' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                                ${item.receipt || 'Non'}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-4 text-center no-print">
+                            <button onclick="deleteSDItem(${item.id})" class="text-rose-500 hover:text-rose-700 px-2 py-1 text-xs">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            document.getElementById('sd-total-amount').innerText = formatCurrency(totalSD);
+        }
+
+        // CAGNOTTE RENDER
+        function renderCagnotte() {
+            const tbody = document.getElementById('cagnotte-table-body');
+            tbody.innerHTML = '';
+
+            let totalIn = 0;
+            let totalOut = 0;
+            const items = appState.cagnotte || [];
+
+            if (items.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-8 text-center text-slate-400 italic">
+                            Aucun mouvement de cagnotte enregistré.
+                        </td>
+                    </tr>
+                `;
+            } else {
+                items.forEach(item => {
+                    const amt = Number(item.amount) || 0;
+                    if (item.type === 'credit') {
+                        totalIn += amt;
+                    } else {
+                        totalOut += amt;
+                    }
+
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-slate-50 transition";
+                    tr.innerHTML = `
+                        <td class="py-2.5 px-4 text-xs text-slate-600">${item.date || '-'}</td>
+                        <td class="py-2.5 px-4">
+                            <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${item.type === 'credit' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+                                ${item.type === 'credit' ? '+ Appro' : '- Dépense'}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-4 font-medium text-slate-800">${item.label}</td>
+                        <td class="py-2.5 px-4 text-right font-bold ${item.type === 'credit' ? 'text-emerald-600' : 'text-rose-600'}">
+                            ${item.type === 'credit' ? '+' : '-'}${formatCurrency(amt)}
+                        </td>
+                        <td class="py-2.5 px-4 text-xs text-slate-500">${item.note || '-'}</td>
+                        <td class="py-2.5 px-4 text-center no-print">
+                            <button onclick="deleteCagnotteItem(${item.id})" class="text-rose-500 hover:text-rose-700 px-2 py-1 text-xs">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            const balance = totalIn - totalOut;
+            document.getElementById('cagnotte-total-in').innerText = formatCurrency(totalIn);
+            document.getElementById('cagnotte-total-out').innerText = formatCurrency(totalOut);
+            document.getElementById('cagnotte-balance').innerText = formatCurrency(balance);
+        }
+
+        // RELEVE RENDER
+        function renderReleve() {
+            const tbody = document.getElementById('releve-table-body');
+            tbody.innerHTML = '';
+            const items = appState.releve || [];
+
+            if (items.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="py-8 text-center text-slate-400 italic">
+                            Aucune entrée bancaire enregistrée.
+                        </td>
+                    </tr>
+                `;
+            } else {
+                items.forEach(item => {
+                    const amt = Number(item.amount) || 0;
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-slate-50 transition";
+                    tr.innerHTML = `
+                        <td class="py-2.5 px-4 text-xs text-slate-600">${item.date || '-'}</td>
+                        <td class="py-2.5 px-4 font-medium text-slate-800">${item.desc}</td>
+                        <td class="py-2.5 px-4 text-right font-bold text-slate-900">${formatCurrency(amt)}</td>
+                        <td class="py-2.5 px-4 text-center">
+                            <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${item.status === 'Rapproché' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                                ${item.status || 'En attente'}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-4 text-center no-print">
+                            <button onclick="deleteReleveItem(${item.id})" class="text-rose-500 hover:text-rose-700 px-2 py-1 text-xs">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+        }
+
+        // CHARTS RENDER
+        function renderCharts() {
+            const ctx1 = document.getElementById('chart-categories').getContext('2d');
+            const ctx2 = document.getElementById('chart-comparison').getContext('2d');
+
+            const labels = DEFAULT_POSTES.map(p => p.split('.')[1] || p);
+            const prevData = DEFAULT_POSTES.map((_, idx) => {
+                return (appState.devis || []).filter(i => Number(i.posteIdx) === idx).reduce((s, i) => s + (i.qty * i.rate), 0);
+            });
+            const realData = DEFAULT_POSTES.map((_, idx) => {
+                return (appState.sousDetail || []).filter(i => Number(i.posteIdx) === idx).reduce((s, i) => s + Number(i.amount || 0), 0);
+            });
+
+            if (chartCategories) chartCategories.destroy();
+            if (chartComparison) chartComparison.destroy();
+
+            chartCategories = new Chart(ctx1, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: prevData,
+                        backgroundColor: [
+                            '#4f46e5', '#06b6d4', '#10b981', '#f59e0b',
+                            '#ec4899', '#8b5cf6', '#64748b', '#3b82f6', '#14b8a6'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right', labels: { boxWidth: 12, font: { size: 10 } } }
+                    }
+                }
+            });
+
+            chartComparison = new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: 'Prévisionnel', data: prevData, backgroundColor: '#6366f1' },
+                        { label: 'Réel Engagé', data: realData, backgroundColor: '#10b981' }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        // MODALS CONTROL
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function openDevisModal() {
+            document.getElementById('form-devis').reset();
+            calcDevisModalTotal();
+            openModal('modal-devis');
+        }
+
+        function openDevisModalWithPoste(idx) {
+            openDevisModal();
+            document.getElementById('devis-poste-idx').value = idx;
+        }
+
+        function calcDevisModalTotal() {
+            const qty = parseFloat(document.getElementById('devis-qty').value) || 0;
+            const rate = parseFloat(document.getElementById('devis-rate').value) || 0;
+            document.getElementById('devis-modal-calculated').innerText = formatCurrency(qty * rate);
+        }
+
+        function openSDModal() {
+            document.getElementById('form-sd').reset();
+            document.getElementById('sd-date').value = new Date().toISOString().split('T')[0];
+            openModal('modal-sd');
+        }
+
+        function openCagnotteModal() {
+            document.getElementById('form-cagnotte').reset();
+            document.getElementById('cagnotte-date').value = new Date().toISOString().split('T')[0];
+            openModal('modal-cagnotte');
+        }
+
+        function openReleveModal() {
+            document.getElementById('form-releve').reset();
+            document.getElementById('releve-date').value = new Date().toISOString().split('T')[0];
+            openModal('modal-releve');
+        }
+
+        // ADD / DELETE ACTIONS
+        function saveDevisItem(e) {
+            e.preventDefault();
+            if (!appState.devis) appState.devis = [];
+            const newItem = {
+                id: Date.now(),
+                posteIdx: parseInt(document.getElementById('devis-poste-idx').value),
+                code: document.getElementById('devis-code').value,
+                label: document.getElementById('devis-label').value,
+                qty: parseFloat(document.getElementById('devis-qty').value) || 0,
+                unit: document.getElementById('devis-unit').value,
+                rate: parseFloat(document.getElementById('devis-rate').value) || 0
+            };
+            appState.devis.push(newItem);
+            saveToLocalStorage();
+            renderAll();
+            closeModal('modal-devis');
+            showToast("Ligne de devis ajoutée.");
+        }
+
+        function deleteDevisItem(id) {
+            appState.devis = (appState.devis || []).filter(i => i.id !== id);
+            saveToLocalStorage();
+            renderAll();
+            showToast("Ligne supprimée.");
+        }
+
+        function saveSDItem(e) {
+            e.preventDefault();
+            if (!appState.sousDetail) appState.sousDetail = [];
+            const newItem = {
+                id: Date.now(),
+                date: document.getElementById('sd-date').value,
+                ref: document.getElementById('sd-ref').value,
+                posteIdx: parseInt(document.getElementById('sd-poste').value),
+                label: document.getElementById('sd-label').value,
+                supplier: document.getElementById('sd-supplier').value,
+                amount: parseFloat(document.getElementById('sd-amount').value) || 0,
+                debtor: document.getElementById('sd-debtor').value,
+                receipt: document.getElementById('sd-receipt').value
+            };
+            appState.sousDetail.push(newItem);
+            saveToLocalStorage();
+            renderAll();
+            closeModal('modal-sd');
+            showToast("Dépense enregistrée.");
+        }
+
+        function deleteSDItem(id) {
+            appState.sousDetail = (appState.sousDetail || []).filter(i => i.id !== id);
+            saveToLocalStorage();
+            renderAll();
+            showToast("Dépense supprimée.");
+        }
+
+        function saveCagnotteItem(e) {
+            e.preventDefault();
+            if (!appState.cagnotte) appState.cagnotte = [];
+            const newItem = {
+                id: Date.now(),
+                date: document.getElementById('cagnotte-date').value,
+                type: document.getElementById('cagnotte-type').value,
+                label: document.getElementById('cagnotte-label').value,
+                amount: parseFloat(document.getElementById('cagnotte-amount').value) || 0,
+                note: document.getElementById('cagnotte-note').value
+            };
+            appState.cagnotte.push(newItem);
+            saveToLocalStorage();
+            renderAll();
+            closeModal('modal-cagnotte');
+            showToast("Mouvement de cagnotte enregistré.");
+        }
+
+        function deleteCagnotteItem(id) {
+            appState.cagnotte = (appState.cagnotte || []).filter(i => i.id !== id);
+            saveToLocalStorage();
+            renderAll();
+            showToast("Mouvement supprimé.");
+        }
+
+        function saveReleveItem(e) {
+            e.preventDefault();
+            if (!appState.releve) appState.releve = [];
+            const newItem = {
+                id: Date.now(),
+                date: document.getElementById('releve-date').value,
+                desc: document.getElementById('releve-desc').value,
+                amount: parseFloat(document.getElementById('releve-amount').value) || 0,
+                status: document.getElementById('releve-status').value
+            };
+            appState.releve.push(newItem);
+            saveToLocalStorage();
+            renderAll();
+            closeModal('modal-releve');
+            showToast("Entrée banque ajoutée.");
+        }
+
+        function deleteReleveItem(id) {
+            appState.releve = (appState.releve || []).filter(i => i.id !== id);
+            saveToLocalStorage();
+            renderAll();
+            showToast("Entrée supprimée.");
+        }
+
+        // EXPORT / IMPORT JSON
+        function exportJSON() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(globalStore, null, 2));
+            const downloadAnchor = document.createElement('a');
+            const title = (appState.name || 'devis_projets').toLowerCase().replace(/\s+/g, '_');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `${title}_sauvegarde.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+            showToast("Fichier de sauvegarde téléchargé !");
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data && (data.dossiers || data.meta)) {
+                        if (data.dossiers) {
+                            globalStore = data;
+                        } else {
+                            globalStore.dossiers = [data];
+                            globalStore.activeDossierId = data.id || 'dossier_1';
+                        }
+                        saveToLocalStorage();
+                        renderDossierSelector();
+                        renderAll();
+                        showToast("Fichier importé avec succès !");
+                    } else {
+                        showToast("Format de fichier invalide.", 'error');
+                    }
+                } catch(err) {
+                    showToast("Erreur lors de la lecture du fichier.", 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // EXPORT CSV
+        function exportDevisCSV() {
+            let csv = "Poste,Code,Désignation,Quantité,Unité,Prix Unitaire,Total\n";
+            (appState.devis || []).forEach(i => {
+                const poste = DEFAULT_POSTES[i.posteIdx] || '';
+                const total = i.qty * i.rate;
+                csv += `"${poste}","${i.code || ''}","${i.label}",${i.qty},"${i.unit || ''}",${i.rate},${total}\n`;
+            });
+
+            downloadCSVFile(csv, "devis_details.csv");
+        }
+
+        function exportSDCSV() {
+            let csv = "Date,Poste,Référence,Désignation,Fournisseur,Montant,Débiteur,Justificatif\n";
+            (appState.sousDetail || []).forEach(i => {
+                const poste = DEFAULT_POSTES[i.posteIdx] || '';
+                csv += `"${i.date}","${poste}","${i.ref || ''}","${i.label}","${i.supplier || ''}",${i.amount},"${i.debtor || ''}","${i.receipt}"\n`;
+            });
+
+            downloadCSVFile(csv, "sous_detail_depenses.csv");
+        }
+
+        function downloadCSVFile(csvContent, fileName) {
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", fileName);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+</body>
+</html>
